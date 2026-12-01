@@ -1,0 +1,31 @@
+{
+  "name": "font-eye-test",
+  "private": true,
+  "type": "module",
+  "version": "0.0.0",
+  "description": "A blind, optician-style test for finding the most comfortable fonts to read",
+  "license": "MIT",
+  "imports": {
+    "#domain/*": "./src/domain/*.ts",
+    "#queries/*": "./src/queries/*.ts",
+    "#services/*": "./src/services/*.ts"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "check": "tsc --noEmit",
+    "test": "vitest --run",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@9a74c82",
+    "effect": "4.1.7"
+  },
+  "devDependencies": {
+    "@effect/vitest": "4.1.7",
+    "happy-dom": "^21.0.4",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}
