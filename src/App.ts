@@ -1,6 +1,6 @@
 import { Font, fontLinks, fontStack, Kind, KIND_LABEL, KINDS, STARTERS } from "#domain/Font"
 import { SAMPLES } from "#domain/Samples"
-import { Component, Head, UiSchema } from "@effect/ui"
+import { Component, UiSchema } from "@effect/ui"
 import { Html } from "@effect/ui/html"
 import { Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
@@ -20,13 +20,13 @@ const AppModel = Schema.Struct({
 type AppModel = typeof AppModel.Type
 
 const AppMessage = UiSchema.TaggedEnum({
+  PickedKind: { kind: Kind },
   UpdatedSize: { value: Schema.String },
   ToggledEqualize: { checked: Schema.Boolean },
   UpdatedQuery: { value: Schema.String },
-  ClickedAddFont: { kind: Kind, font: Font },
-  ClickedRemoveFont: { kind: Kind, id: Schema.String },
-  ClickedStart: { kind: Kind },
-  ClickedQuit: {},
+  ClickedAddFont: { font: Font },
+  ClickedRemoveFont: { id: Schema.String },
+  ClickedStart: {},
   FinishedEyeTest: { result: Result },
   ClickedBack: {}
 })
@@ -41,29 +41,57 @@ const AppDef = Html.component({
   }
 })
 
-const specimenVars = (model: AppModel) => ({
-  "--size": `${model.size}px`,
-  "--adjust": model.equalize ? "0.52" : "none"
-})
-
 const Links = AppDef.fragment((h, font: Font) =>
   h.span.class("links").children(
-    fontLinks(font).map(({ href, label }) =>
-      h.a.attrs({ href, target: "_blank", rel: "noopener noreferrer" }).children(label)
-    )
+    fontLinks(font).map(({ href, label }) => h.a.attrs({ href, target: "_blank", rel: "noopener" }).children(label))
   )
 )
 
-const Search = AppDef.fragment((h, model: AppModel) => {
+const Setup = AppDef.fragment((h, model: AppModel) => {
+  const fonts = model.fonts[model.kind]
   const needle = model.query.trim().toLowerCase()
-  const added = new Set(KINDS.flatMap((kind) => model.fonts[kind].map((font) => font.id)))
-  return h.div.class("search").children(
+  return h.section.children(
+    h.h1("Font eye test"),
+    h.p.class("lede").children(
+      "Like a sight test: two samples, no names. Pick the one that's easier to keep reading. A font is out after two losses, so every loser gets a second look. You see the names only at the end."
+    ),
+    h.div.class("bar").children(
+      h.span.class("tabs").children(
+        KINDS.map((kind) =>
+          h.button.attrs({ type: "button", "aria-pressed": kind === model.kind ? "true" : "false" })
+            .on("click", AppMessage.PickedKind({ kind }))
+            .children(KIND_LABEL[kind])
+        )
+      ),
+      h.label.children(
+        "Size ",
+        h.input.attrs({ type: "range", min: "14", max: "26" }).value(String(model.size))
+          .on("input", ({ value }) => AppMessage.UpdatedSize({ value })),
+        ` ${model.size}px`
+      ),
+      h.label.children(
+        h.input.attr("type", "checkbox").checked(model.equalize)
+          .on("change", ({ checked }) => AppMessage.ToggledEqualize({ checked })),
+        " Equal x-height"
+      ),
+      h.button.class("primary").attr("type", "button").disabled(fonts.length < 2)
+        .on("click", AppMessage.ClickedStart())
+        .children("Start")
+    ),
+    h.ul.class("rows").children(
+      fonts.map((font) =>
+        h.li(
+          font.family,
+          h.button.attrs({ type: "button", "aria-label": `Remove ${font.family}` })
+            .on("click", AppMessage.ClickedRemoveFont({ id: font.id }))
+            .children("×")
+        )
+      )
+    ),
     h.input.attrs({
       type: "search",
-      placeholder: "Add any font from Google Fonts or Fontsource",
-      "aria-label": "Search fonts",
-      autocomplete: "off",
-      spellcheck: "false"
+      placeholder: "Add a font from Google Fonts or Fontsource",
+      "aria-label": "Search fonts"
     })
       .value(model.query)
       .on("input", ({ value }) => AppMessage.UpdatedQuery({ value })),
@@ -74,20 +102,13 @@ const Search = AppDef.fragment((h, model: AppModel) => {
         onSuccess: ({ value }) => {
           const found = value.filter((font) => font.family.toLowerCase().includes(needle)).slice(0, 8)
           if (found.length === 0) return h.p.class("hint").children("No fonts match.")
-          return h.ul.class("found").children(
+          return h.ul.class("rows").children(
             found.map((font) =>
               h.li(
-                h.span.class("family").children(font.family),
-                Links(h, font),
-                h.span.class("add").children(
-                  added.has(font.id)
-                    ? h.span.class("hint").children("Added")
-                    : KINDS.map((kind) =>
-                      h.button.class("quiet").attr("type", "button")
-                        .on("click", AppMessage.ClickedAddFont({ kind, font }))
-                        .children(`+ ${KIND_LABEL[kind]}`)
-                    )
-                )
+                font.family,
+                fonts.some((f) => f.id === font.id)
+                  ? h.span.class("hint").children("Added")
+                  : h.button.attr("type", "button").on("click", AppMessage.ClickedAddFont({ font })).children("Add")
               )
             )
           )
@@ -96,124 +117,85 @@ const Search = AppDef.fragment((h, model: AppModel) => {
   )
 })
 
-const Setup = AppDef.fragment((h, model: AppModel) =>
-  h.section.class("setup").children(
-    h.header.class("intro").children(
-      h.h1("Font eye test"),
-      h.p(
-        "Like a sight test: two samples, no names, pick the one that's easier to keep reading. A font is out after two losses, so every loser gets a second look. You see the names only at the end."
-      )
-    ),
-    h.div.class("controls").children(
-      h.label.children(
-        "Text size ",
-        h.input.attrs({ type: "range", min: "14", max: "26", step: "1" })
-          .value(String(model.size))
-          .on("input", ({ value }) => AppMessage.UpdatedSize({ value })),
-        h.output(`${model.size}px`)
-      ),
-      h.label.children(
-        h.input.attr("type", "checkbox").checked(model.equalize)
-          .on("change", ({ checked }) => AppMessage.ToggledEqualize({ checked })),
-        " Equal x-height"
-      )
-    ),
-    h.div.class("kinds").children(
-      KINDS.map((kind) =>
-        h.article.class("kind").children(
-          h.header.children(
-            h.h2(KIND_LABEL[kind]),
-            h.button.class("primary").attr("type", "button").disabled(model.fonts[kind].length < 2)
-              .on("click", AppMessage.ClickedStart({ kind }))
-              .children("Start")
-          ),
-          h.ul.class("fonts").children(
-            model.fonts[kind].map((font) =>
-              h.li(
-                font.family,
-                h.button.class("remove").attrs({ type: "button", "aria-label": `Remove ${font.family}` })
-                  .on("click", AppMessage.ClickedRemoveFont({ kind, id: font.id }))
-                  .children("×")
-              )
-            )
-          )
-        )
-      )
-    ),
-    Search(h, model)
-  )
-)
+type Placed = Result["ranking"][number]
 
-const Results = AppDef.fragment((h, model: AppModel, result: Result) => {
-  const [winner, second] = result.ranking
-  const tied = winner !== undefined && second !== undefined && winner.score - second.score < 1e-6
-  const sample = SAMPLES[result.kind][0]!
-  return h.section.class("results").style(specimenVars(model)).children(
-    h.header.class("intro").children(
-      h.p.class("eyebrow").children(`${KIND_LABEL[result.kind]} · ${result.choices} choices`),
-      h.h1(winner === undefined ? "Not enough fonts loaded" : tied ? "No clear favourite" : winner.font.family)
+const record = ({ out, shown, wins }: Placed) =>
+  `Picked in ${wins} of ${shown} pairs, ${out === null ? "never knocked out" : `knocked out at choice ${out}`}.`
+
+const Results = AppDef.fragment((h, result: Result) => {
+  const label = KIND_LABEL[result.kind].toLowerCase()
+  const [winner, ...rest] = result.ranking
+  const back = h.button.class("primary").attr("type", "button").on("click", AppMessage.ClickedBack()).children("Back")
+  const missing = result.missing.length > 0 &&
+    h.p.class("hint").children(`Not tested, because they didn't load: ${result.missing.map((p) => p.family).join(", ")}.`)
+  if (winner === undefined) return h.section.children(h.h1("Not enough fonts loaded"), missing, back)
+
+  // With a clear winner, the next two are runners-up; without one, the top three lasted longest.
+  const shortlist = result.clear ? rest.slice(0, 2) : result.ranking.slice(0, 3)
+  const earlier = result.ranking.slice(3)
+  return h.section.children(
+    h.p.class("eyebrow").children(result.clear ? `Your most comfortable ${label}` : KIND_LABEL[result.kind]),
+    h.h1(result.clear ? winner.font.family : "No clear favourite"),
+    h.p.class("lede").children(
+      result.clear ? record(winner) : "No font clearly beat the rest, so any of the fonts that lasted longest will read well."
     ),
-    winner !== undefined && !tied &&
+    result.clear &&
       h.div.class("winner").children(
-        h.div.class("sample", result.kind === "mono" && "code")
-          .style({ fontFamily: fontStack(winner.font, result.kind) })
-          .children(sample.map((paragraph) => h.p(paragraph))),
-        Links(h, winner.font)
+        h.p.class("eyebrow").children(`${winner.font.family}, as you tested it`),
+        h.div.class("sample", result.kind === "mono" && "code").style({ fontFamily: fontStack(winner.font, result.kind) })
+          .children(SAMPLES[result.kind][0]!),
+        h.p.class("get").children(`Get ${winner.font.family}`, Links(h, winner.font))
       ),
-    result.ranking.length > 0 &&
-      h.ol.class("ranking").children(
-        result.ranking.map((row) =>
-          h.li(
-            h.span.class("family").style({ fontFamily: fontStack(row.font, result.kind) }).children(row.font.family),
-            h.span.class("bar").children(h.span.style({ width: `${Math.round(row.score * 100)}%` })),
-            h.span.class("record").children(String(Math.round(row.score * 100))),
-            Links(h, row.font)
-          )
+    h.h2(result.clear ? "Runners-up" : "Lasted longest"),
+    h.ol.class("rows").attr("start", result.clear ? "2" : "1").children(
+      shortlist.map((placed) =>
+        h.li(
+          h.span.class("family").style({ fontFamily: fontStack(placed.font, result.kind) }).children(placed.font.family),
+          h.span.class("hint").children(record(placed)),
+          Links(h, placed.font)
         )
+      )
+    ),
+    earlier.length > 0 &&
+      h.p.class("earlier").children(
+        h.strong("Knocked out earlier, in order: "),
+        earlier.map((placed) => placed.font.family).join(", "),
+        "."
       ),
-    result.missing.length > 0 &&
-      h.p.class("hint").children(`Not tested, because they didn't load: ${result.missing.map((f) => f.family).join(", ")}.`),
-    h.button.class("primary").attr("type", "button").on("click", AppMessage.ClickedBack()).children("Back")
+    h.p.class("hint").children(
+      "The order is how long each font lasted. A font is out after losing twice, so a font knocked out later did better."
+    ),
+    missing,
+    back
   )
 })
 
-const AppNoDeps = AppDef.make({
-  init: () => ({
-    screen: "Setup",
-    kind: "sans",
-    fonts: STARTERS,
-    size: 18,
-    equalize: true,
-    query: "",
-    result: null
-  }),
+export const App = AppDef.make({
+  init: () => ({ screen: "Setup", kind: "sans", fonts: STARTERS, size: 18, equalize: true, query: "", result: null }),
   update: {
+    PickedKind: ($, { kind }) => $.evolve({ kind }),
     UpdatedSize: ($, { value }) => $.evolve({ size: (size) => Number(value) || size }),
     ToggledEqualize: ($, { checked }) => $.evolve({ equalize: checked }),
     UpdatedQuery: ($, { value }) => $.evolve({ query: value }),
-    ClickedAddFont: ($, { kind, font }) =>
-      $.evolve({ query: "", fonts: (fonts) => ({ ...fonts, [kind]: [...fonts[kind], font] }) }),
-    ClickedRemoveFont: ($, { kind, id }) =>
-      $.evolve({ fonts: (fonts) => ({ ...fonts, [kind]: fonts[kind].filter((font) => font.id !== id) }) }),
-    ClickedStart: ($, { kind }) => $.evolve({ screen: "Testing", kind }),
-    ClickedQuit: ($) => $.evolve({ screen: "Setup" }),
+    ClickedAddFont: ($, { font }) =>
+      $.evolve({ query: "", fonts: (fonts) => ({ ...fonts, [$.model.kind]: [...fonts[$.model.kind], font] }) }),
+    ClickedRemoveFont: ($, { id }) =>
+      $.evolve({ fonts: (fonts) => ({ ...fonts, [$.model.kind]: fonts[$.model.kind].filter((f) => f.id !== id) }) }),
+    ClickedStart: ($) => $.evolve({ screen: "Testing" }),
     FinishedEyeTest: ($, { result }) => $.evolve({ screen: "Results", result }),
     ClickedBack: ($) => $.evolve({ screen: "Setup" })
   },
-  head: ({ model }) => [Head.title(model.screen === "Testing" ? `${KIND_LABEL[model.kind]} · Font eye test` : "Font eye test")],
   view: (h, model) =>
-    h.main.children(
+    h.main.style({ "--size": `${model.size}px`, "--adjust": model.equalize ? "0.52" : "none" }).children(
       model.screen === "Setup" && Setup(h, model),
       model.screen === "Testing" &&
-        h.div.class("run").style(specimenVars(model)).children(
-          h.button.class("quiet quit").attr("type", "button").on("click", AppMessage.ClickedQuit()).children("Quit"),
+        h.div.children(
+          h.button.class("back").attr("type", "button").on("click", AppMessage.ClickedBack()).children("Quit"),
           EyeTest(h, {
             props: { kind: model.kind, fonts: model.fonts[model.kind] },
             onEmit: { Finished: ({ result }) => AppMessage.FinishedEyeTest({ result }) }
           })
         ),
-      model.screen === "Results" && model.result !== null && Results(h, model, model.result)
+      model.screen === "Results" && model.result !== null && Results(h, model.result)
     )
-})
-
-export const App = AppNoDeps.pipe(Component.provide(FontCatalog.layer))
+}).pipe(Component.provide(FontCatalog.layer))

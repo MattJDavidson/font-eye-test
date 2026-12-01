@@ -14,7 +14,8 @@ Built with [Effect](https://effect.website) and [Effect UI](https://github.com/E
   otherwise the font drawn bigger tends to win.
 - A font is out after two losses, so every font that loses gets another look.
   "About the same" costs both fonts half a loss.
-- The ranking is a Bradley–Terry fit over every choice, not the knockout order.
+- The ranking is the knockout finish: the font left in, then the rest from last
+  out to first out. A test where nothing won a choice says so.
 
 ## Fonts
 
@@ -43,8 +44,8 @@ Pushing to `main` deploys the app to GitHub Pages
 
 ## Layout
 
-- `src/domain/Tournament.ts`: pairing and ranking, pure functions.
-- `src/components/EyeTest.ts`: one blind test, with keyboard shortcuts.
-  Loading fonts and choosing the next pair are Effect commands.
+- `src/domain/Tournament.ts`: pairing and the knockout finish, pure functions.
+- `src/components/EyeTest.ts`: one blind test. Loading fonts and showing the
+  next pair are Effect commands.
 - `src/FontCatalog.ts`: the Fontsource catalogue as an Effect UI query.
-- `src/App.ts`: font lists, search and results.
+- `src/App.ts`: setup, search and results.
