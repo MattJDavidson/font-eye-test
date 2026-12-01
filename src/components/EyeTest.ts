@@ -1,9 +1,10 @@
-import { Font, fontFile, fontStack, Kind, KIND_LABEL } from "#domain/Font"
+import { Font, fontFile, Kind, KIND_LABEL } from "#domain/Font"
 import { SAMPLES } from "#domain/Samples"
 import { Choice, finish, nextPair, Pair, Pick } from "#domain/Tournament"
 import { Command, UiSchema } from "@effect/ui"
 import { Html, HtmlSubscription } from "@effect/ui/html"
 import { Effect, Random, Schema } from "effect"
+import { Sample } from "./Sample.ts"
 
 export const Result = Schema.Struct({
   kind: Kind,
@@ -58,7 +59,8 @@ export const ShowPair = Command.make("ShowPair", { args: { pair: Pair } }, ({ pa
 
 const EyeTestDef = Html.component({
   name: "EyeTest",
-  props: Schema.Struct({ kind: Kind, fonts: Schema.Array(Font) }),
+  /** `theme` names the colour scheme for monospace samples; both sides always share it. */
+  props: Schema.Struct({ kind: Kind, fonts: Schema.Array(Font), theme: Schema.String }),
   model: Schema.Struct({
     /** Loaded font ids in shuffled order; null while loading. */
     order: Schema.NullOr(Schema.Array(Schema.String)),
@@ -117,7 +119,7 @@ export const EyeTest = EyeTestDef.make({
   },
   subscriptions: ({ model }) => [model.current !== null && HtmlSubscription.shortcuts(KEYS)],
   view: (h, model) => {
-    const { fonts, kind } = h.props
+    const { fonts, kind, theme } = h.props
     if (model.order === null) return h.p.class("hint").children(`Loading ${fonts.length} fonts…`)
     const choice = model.history.length
     const sample = SAMPLES[kind][choice % SAMPLES[kind].length]!
@@ -125,8 +127,7 @@ export const EyeTest = EyeTestDef.make({
       const font = fonts.find((font) => font.id === model.current?.[pick])
       return h.figure.children(
         h.figcaption(pick === "left" ? "Left" : "Right"),
-        h.div.class("sample", kind === "mono" && "code").style({ fontFamily: font && fontStack(font, kind) })
-          .children(font && sample),
+        Sample(h, sample, font, kind, theme),
         h.button.attr("type", "button").disabled(font === undefined)
           .on("click", EyeTestMessage.PickedSide({ pick }))
           .children("This one")

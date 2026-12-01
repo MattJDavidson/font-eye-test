@@ -127,7 +127,9 @@ input[type="search"] {
 
 input[type="search"]:focus-visible { outline: none; border-bottom-color: var(--accent); }
 
-.back { float: right; }
+/* Colours and Quit, above the test's own toolbar on the right. */
+.tools { display: flex; justify-content: flex-end; align-items: center; gap: 16px; color: var(--muted); font-size: 14px; }
+.tools + section > .bar:first-child { margin-top: 12px; }
 
 /* The two sides share every rule: nothing here may name a side. */
 .pair {
@@ -160,7 +162,32 @@ figcaption { padding: 16px clamp(18px, 3vw, 36px) 0; }
   white-space: pre-line;
 }
 
-.sample.code { max-width: none; overflow-x: auto; white-space: pre; font-variant-ligatures: none; }
+.sample.code {
+  max-width: none;
+  overflow-x: auto;
+  border-radius: 3px;
+  background: var(--code-bg);
+  color: var(--code-fg);
+  white-space: pre;
+  font-variant-ligatures: none;
+}
+
+/* Token colours come from the chosen scheme (see Themes.ts). */
+.t-comment { color: var(--t-comment); }
+.t-keyword { color: var(--t-keyword); }
+.t-string { color: var(--t-string); }
+.t-number { color: var(--t-number); }
+.t-fn { color: var(--t-fn); }
+.t-red { color: var(--t-red); }
+
+select {
+  padding: 5px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
 figure .sample { flex: 1; padding: 20px clamp(18px, 3vw, 36px) 28px; }
 
 figure button {
@@ -174,6 +201,7 @@ figure button {
 
 .winner { margin: 32px 0 0; padding-top: 20px; border-top: 1px solid var(--ink); }
 .winner .sample { min-height: 0; margin: 12px 0 16px; }
+.winner .sample.code { padding: 20px 24px; }
 .get { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--ink); font-size: 14px; font-weight: 500; }
 section > .primary { margin-top: 32px; }
 
