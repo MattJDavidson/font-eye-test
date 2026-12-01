@@ -16,7 +16,7 @@ const show = (s: Story.Steps<typeof EyeTest>) => {
 describe("EyeTest", () => {
   it.effect("runs to the end and reports the preferred font first", () =>
     Effect.gen(function*() {
-      const s = yield* Story.make(EyeTest, { kind: "sans", fonts })
+      const s = yield* Story.make(EyeTest, { kind: "sans", fonts, theme: "One Dark" })
       s.resolve(LoadFonts, EyeTestMessage.CompletedLoadFonts({ order: ids }))
       while (s.current.emitted.length === 0) {
         const { left, right } = show(s).model.current!
@@ -30,7 +30,7 @@ describe("EyeTest", () => {
 
   it.effect("ignores a pick while the samples are hidden, and undo restores the pair", () =>
     Effect.gen(function*() {
-      const s = yield* Story.make(EyeTest, { kind: "sans", fonts })
+      const s = yield* Story.make(EyeTest, { kind: "sans", fonts, theme: "One Dark" })
       s.resolve(LoadFonts, EyeTestMessage.CompletedLoadFonts({ order: ids }))
       s.keepPending(ShowPair).send(EyeTestMessage.PickedSide({ pick: "left" }))
       assert.strictEqual(s.model.history.length, 0)

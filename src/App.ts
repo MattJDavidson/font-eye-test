@@ -1,10 +1,12 @@
 import { Font, fontLinks, fontStack, Kind, KIND_LABEL, KINDS, STARTERS } from "#domain/Font"
 import { SAMPLES } from "#domain/Samples"
-import { Component, UiSchema } from "@effect/ui"
-import { Html } from "@effect/ui/html"
+import { DEFAULT_THEME, THEME_NAMES } from "#domain/Themes"
+import { Command, Component, UiSchema } from "@effect/ui"
+import { Html, HtmlCommand } from "@effect/ui/html"
 import { Schema } from "effect"
 import { AsyncResult } from "effect/reactivity"
 import { EyeTest, Result } from "./components/EyeTest.ts"
+import { Sample } from "./components/Sample.ts"
 import { FontCatalog } from "./FontCatalog.ts"
 
 const AppModel = Schema.Struct({
@@ -14,6 +16,8 @@ const AppModel = Schema.Struct({
   size: Schema.Number,
   /** Scale fonts so lowercase letters match in height; otherwise the bigger-looking font tends to win. */
   equalize: Schema.Boolean,
+  /** Colour scheme for the monospace test. */
+  theme: Schema.String,
   query: Schema.String,
   result: Schema.NullOr(Result)
 })
@@ -23,6 +27,7 @@ const AppMessage = UiSchema.TaggedEnum({
   PickedKind: { kind: Kind },
   UpdatedSize: { value: Schema.String },
   ToggledEqualize: { checked: Schema.Boolean },
+  PickedTheme: { theme: Schema.String },
   UpdatedQuery: { value: Schema.String },
   ClickedAddFont: { font: Font },
   ClickedRemoveFont: { id: Schema.String },
@@ -40,6 +45,18 @@ const AppDef = Html.component({
     catalog: { query: FontCatalog, args: ({ model }) => (model.query.trim().length >= 2 ? {} : undefined) }
   }
 })
+
+const ThemeSelect = Html.ref("ThemeSelect", "select")
+
+/** The monospace colour scheme, on the setup screen and during the test. */
+const ThemePicker = AppDef.fragment((h, model: AppModel) =>
+  h.label.children(
+    "Colours ",
+    h.select.ref(ThemeSelect).on("change", ({ value }) => AppMessage.PickedTheme({ theme: value })).children(
+      THEME_NAMES.map((name) => h.option.attr("value", name).selected(name === model.theme).children(name))
+    )
+  )
+)
 
 const Links = AppDef.fragment((h, font: Font) =>
   h.span.class("links").children(
@@ -74,6 +91,7 @@ const Setup = AppDef.fragment((h, model: AppModel) => {
           .on("change", ({ checked }) => AppMessage.ToggledEqualize({ checked })),
         " Equal x-height"
       ),
+      model.kind === "mono" && ThemePicker(h, model),
       h.button.class("primary").attr("type", "button").disabled(fonts.length < 2)
         .on("click", AppMessage.ClickedStart())
         .children("Start")
@@ -122,7 +140,7 @@ type Placed = Result["ranking"][number]
 const record = ({ out, shown, wins }: Placed) =>
   `Picked in ${wins} of ${shown} pairs, ${out === null ? "never knocked out" : `knocked out at choice ${out}`}.`
 
-const Results = AppDef.fragment((h, result: Result) => {
+const Results = AppDef.fragment((h, result: Result, theme: string) => {
   const label = KIND_LABEL[result.kind].toLowerCase()
   const [winner, ...rest] = result.ranking
   const back = h.button.class("primary").attr("type", "button").on("click", AppMessage.ClickedBack()).children("Back")
@@ -142,8 +160,7 @@ const Results = AppDef.fragment((h, result: Result) => {
     result.clear &&
       h.div.class("winner").children(
         h.p.class("eyebrow").children(`${winner.font.family}, as you tested it`),
-        h.div.class("sample", result.kind === "mono" && "code").style({ fontFamily: fontStack(winner.font, result.kind) })
-          .children(SAMPLES[result.kind][0]!),
+        Sample(h, SAMPLES[result.kind][0]!, winner.font, result.kind, theme),
         h.p.class("get").children(`Get ${winner.font.family}`, Links(h, winner.font))
       ),
     h.h2(result.clear ? "Runners-up" : "Lasted longest"),
@@ -171,11 +188,14 @@ const Results = AppDef.fragment((h, result: Result) => {
 })
 
 export const App = AppDef.make({
-  init: () => ({ screen: "Setup", kind: "sans", fonts: STARTERS, size: 18, equalize: true, query: "", result: null }),
+  init: () => ({ screen: "Setup", kind: "sans", fonts: STARTERS, size: 18, equalize: true, theme: DEFAULT_THEME, query: "", result: null }),
   update: {
     PickedKind: ($, { kind }) => $.evolve({ kind }),
     UpdatedSize: ($, { value }) => $.evolve({ size: (size) => Number(value) || size }),
     ToggledEqualize: ($, { checked }) => $.evolve({ equalize: checked }),
+    // Give focus back to the page, so the arrow keys choose a side again instead of changing the scheme.
+    PickedTheme: ($, { theme }) =>
+      $.evolve({ theme }).run(HtmlCommand.Blur.make({ ref: ThemeSelect }).pipe(Command.asNoop)),
     UpdatedQuery: ($, { value }) => $.evolve({ query: value }),
     ClickedAddFont: ($, { font }) =>
       $.evolve({ query: "", fonts: (fonts) => ({ ...fonts, [$.model.kind]: [...fonts[$.model.kind], font] }) }),
@@ -190,12 +210,15 @@ export const App = AppDef.make({
       model.screen === "Setup" && Setup(h, model),
       model.screen === "Testing" &&
         h.div.children(
-          h.button.class("back").attr("type", "button").on("click", AppMessage.ClickedBack()).children("Quit"),
+          h.div.class("tools").children(
+            model.kind === "mono" && ThemePicker(h, model),
+            h.button.attr("type", "button").on("click", AppMessage.ClickedBack()).children("Quit")
+          ),
           EyeTest(h, {
-            props: { kind: model.kind, fonts: model.fonts[model.kind] },
+            props: { kind: model.kind, fonts: model.fonts[model.kind], theme: model.theme },
             onEmit: { Finished: ({ result }) => AppMessage.FinishedEyeTest({ result }) }
           })
         ),
-      model.screen === "Results" && model.result !== null && Results(h, model.result)
+      model.screen === "Results" && model.result !== null && Results(h, model.result, model.theme)
     )
 }).pipe(Component.provide(FontCatalog.layer))

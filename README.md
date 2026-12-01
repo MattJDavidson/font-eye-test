@@ -24,6 +24,10 @@ family from [Fontsource](https://fontsource.org), which hosts the whole Google
 Fonts library and more; its API needs no key. Results link to Google Fonts,
 Bunny Fonts and Fontsource for each font.
 
+The monospace test highlights its code samples in one of twenty common editor
+colour schemes (One Dark, Dracula, Solarized, GitHub, Catppuccin and more),
+picked on the setup screen. Both sides always share the scheme.
+
 Fonts load from Fontsource's CDN (regular weight, Latin) under private family
 names, so a copy installed on your machine is never used instead.
 
@@ -47,5 +51,7 @@ Pushing to `main` deploys the app to GitHub Pages
 - `src/domain/Tournament.ts`: pairing and the knockout finish, pure functions.
 - `src/components/EyeTest.ts`: one blind test. Loading fonts and showing the
   next pair are Effect commands.
+- `src/domain/Highlight.ts`, `src/domain/Themes.ts`: the code highlighter and
+  colour schemes.
 - `src/FontCatalog.ts`: the Fontsource catalogue as an Effect UI query.
 - `src/App.ts`: setup, search and results.
