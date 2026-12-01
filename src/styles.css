@@ -127,9 +127,8 @@ input[type="search"] {
 
 input[type="search"]:focus-visible { outline: none; border-bottom-color: var(--accent); }
 
-/* Colours and Quit, above the test's own toolbar on the right. */
-.tools { display: flex; justify-content: flex-end; align-items: center; gap: 16px; color: var(--muted); font-size: 14px; }
-.tools + section > .bar:first-child { margin-top: 12px; }
+/* Quit (and Colours, in the monospace test), floated into the test's own toolbar. */
+.tools { float: right; display: flex; align-items: center; gap: 16px; color: var(--muted); font-size: 14px; }
 
 /* The two sides share every rule: nothing here may name a side. */
 .pair {
@@ -207,5 +206,6 @@ section > .primary { margin-top: 32px; }
 
 @media (max-width: 720px) {
   .pair { grid-template-columns: minmax(0, 1fr); }
+  .tools:has(select) { float: none; justify-content: flex-end; }
   .sample { min-height: calc(var(--size) * 1.55 * 7); }
 }
